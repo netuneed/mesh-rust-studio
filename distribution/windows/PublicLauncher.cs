@@ -77,9 +77,6 @@ internal static class PublicLauncher
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        if (project != null)
-            start.Arguments += " \"" + project + "\"";
-
         var env = start.EnvironmentVariables;
         foreach (string key in env.Keys.Cast<string>()
             .Where(key => key.StartsWith("BLENDER_", StringComparison.OrdinalIgnoreCase) ||
@@ -94,7 +91,19 @@ internal static class PublicLauncher
         env["BLENDER_CUSTOM_SPLASH"] = Path.Combine(Path.GetDirectoryName(executable), "MeshRustStudio-splash.png");
         if (!String.IsNullOrEmpty(roaming) && Path.IsPathRooted(roaming))
             env["BLENDER_RUST_ORIGINAL_APPDATA"] = roaming;
-        if (project != null) env["BLENDER_RUST_OPENING_PROJECT"] = "1";
+        if (project != null)
+        {
+            env["BLENDER_RUST_OPENING_PROJECT"] = "1";
+            string picker = Path.Combine(Path.GetDirectoryName(executable), "5.3", "scripts",
+                                         "startup", "blender_rust_scene_copy.py");
+            if (edition == "work" && File.Exists(picker) && ProjectOpenSize.NeedsPreflight(project, executable))
+            {
+                env["BLENDER_RUST_LARGE_PROJECT"] = project;
+                start.Arguments += " --python-expr \"import blender_rust_scene_copy as s; s.launch_preflight()\"";
+            }
+            else
+                start.Arguments += " \"" + project + "\"";
+        }
         env["TEMP"] = temp;
         env["TMP"] = temp;
         using (var started = Process.Start(start))

@@ -7,9 +7,10 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 import bpy
-from bpy.props import BoolProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, CollectionProperty, EnumProperty, IntProperty, StringProperty
 
 
 def _publish(staged, source, scene_name):
@@ -77,7 +78,20 @@ def _worker(arguments):
     Path(result).write_text(json.dumps(message), encoding="utf-8")
 
 
-def _extract_in_background(source, scene_name):
+def _open_file(path, startup_scene=0):
+    if (startup_scene and not bpy.data.is_dirty and not bpy.data.filepath and
+            any(scene.as_pointer() == startup_scene for scene in bpy.data.scenes)):
+        window = bpy.context.window_manager.windows[0]
+        with bpy.context.temp_override(window=window):
+            if bpy.ops.wm.open_mainfile(filepath=str(path), use_scripts=False) != {"FINISHED"}:
+                raise RuntimeError("Blender could not open the file")
+    else:
+        env = dict(os.environ, BLENDER_RUST_OPENING_PROJECT="1")
+        subprocess.Popen([bpy.app.binary_path, "--disable-autoexec", str(path)], env=env,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def _extract_in_background(source, scene_name, startup_scene=0):
     status = tempfile.TemporaryDirectory(prefix="scene-copy-")
     result = Path(status.name) / "result.json"
     try:
@@ -99,9 +113,7 @@ def _extract_in_background(source, scene_name):
             if process.returncode or "path" not in report:
                 raise RuntimeError(report.get("error") or f"Blender exited with code {process.returncode}")
             saved_path = report["path"]
-            env = dict(os.environ, BLENDER_RUST_OPENING_PROJECT="1")
-            subprocess.Popen([bpy.app.binary_path, "--disable-autoexec", saved_path], env=env,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            _open_file(saved_path, startup_scene)
         except (OSError, ValueError, RuntimeError) as error:
             message = str(error)
             if saved_path:
@@ -134,6 +146,7 @@ class WM_OT_open_scene_copy(bpy.types.Operator):
     link: BoolProperty(options={"HIDDEN"})
     autoselect: BoolProperty(options={"HIDDEN"})
     active_collection: BoolProperty(options={"HIDDEN"})
+    startup_scene: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
 
     def invoke(self, context, event):
         context.window_manager.fileselect_add(self)
@@ -146,7 +159,7 @@ class WM_OT_open_scene_copy(bpy.types.Operator):
             self.report({"ERROR"}, "Browse into the .blend file, open the Scene folder and select a scene")
             return {"CANCELLED"}
         try:
-            _extract_in_background(source, self.filename)
+            _extract_in_background(source, self.filename, int(self.startup_scene or "0"))
         except OSError as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
@@ -154,18 +167,191 @@ class WM_OT_open_scene_copy(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class SceneCopyName(bpy.types.PropertyGroup):
+    pass
+
+
+class WM_OT_choose_project_scene(bpy.types.Operator):
+    bl_idname = "wm.choose_project_scene"
+    bl_label = "Open Blender Project"
+    bl_options = {"INTERNAL"}
+
+    filepath: StringProperty(subtype="FILE_PATH", options={"HIDDEN", "SKIP_SAVE"})
+    startup_scene: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    names_json: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    choices: CollectionProperty(type=SceneCopyName, options={"HIDDEN", "SKIP_SAVE"})
+    scene_name: StringProperty(name="Scene", options={"SKIP_SAVE"})
+    mode: EnumProperty(name="Open", items=[
+        ("COPY", "Separate Scene", "Create a new file containing the chosen scene and its dependencies"),
+        ("FULL", "Entire Project", "Open the original project with all its scenes"),
+    ], options={"SKIP_SAVE"})
+
+    def invoke(self, context, event):
+        for name in json.loads(self.names_json):
+            self.choices.add().name = name
+        return context.window_manager.invoke_props_dialog(self, width=470, confirm_text="Open")
+
+    def draw(self, context):
+        layout = self.layout
+        source = Path(self.filepath)
+        layout.label(text=source.name, icon="FILE_BLEND")
+        layout.prop(self, "mode", expand=True)
+        if self.mode == "FULL":
+            layout.label(text="Open the original file with all scenes and workspaces.")
+        elif self.choices:
+            layout.prop_search(self, "scene_name", self, "choices", text="Scene", icon="SCENE_DATA")
+            layout.label(text="Save a new editable file beside the original.")
+            if len(self.choices) == 1:
+                layout.label(text="This scene still needs all of its objects and dependencies.")
+        else:
+            layout.label(text="Choose a scene in Blender's library browser.")
+
+    def execute(self, context):
+        source = Path(self.filepath)
+        try:
+            if self.mode == "FULL":
+                _open_file(source, int(self.startup_scene or "0"))
+            elif self.scene_name and self.scene_name in json.loads(self.names_json):
+                _extract_in_background(source, self.scene_name, int(self.startup_scene or "0"))
+                self.report({"INFO"}, "Creating the editable scene copy")
+            else:
+                bpy.ops.wm.open_scene_copy("INVOKE_DEFAULT", directory=str(source / "Scene") + os.sep,
+                                           startup_scene=self.startup_scene)
+        except (OSError, RuntimeError) as error:
+            self.report({"ERROR"}, str(error))
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
+def _request_choices(source, startup_scene=0):
+    def show(report):
+        scenes = report.get("scenes", [])
+        active = report.get("active_scene")
+        window = bpy.context.window_manager.windows[0]
+        with bpy.context.temp_override(window=window, area=window.screen.areas[0]):
+            bpy.ops.wm.choose_project_scene("INVOKE_DEFAULT", filepath=str(source),
+                names_json=json.dumps(scenes), scene_name=active if active in scenes else next(iter(scenes), ""),
+                startup_scene=str(startup_scene))
+
+    helper = Path(bpy.app.binary_path).with_name("blend-inspect.exe")
+    output = tempfile.TemporaryFile()
+    try:
+        process = subprocess.Popen([str(helper), "--scenes", str(source)], stdout=output,
+            stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError:
+        output.close()
+        show({})
+        return
+
+    deadline = time.monotonic() + 10
+
+    def poll():
+        if process.poll() is None:
+            if time.monotonic() > deadline:
+                process.kill()
+            return 0.1
+        try:
+            output.seek(0)
+            report = json.loads(output.read(4 << 20)) if process.returncode == 0 else {}
+            if not isinstance(report, dict) or not isinstance(report.get("scenes"), list):
+                report = {}
+        except (UnicodeError, ValueError):
+            report = {}
+        finally:
+            output.close()
+        show(report)
+        return None
+
+    bpy.app.timers.register(poll, first_interval=0.05)
+
+
+def launch_preflight():
+    source = Path(os.environ.pop("BLENDER_RUST_LARGE_PROJECT"))
+    # Suppress only the initial splash while this launch is opening a project.
+    view = bpy.context.preferences.view
+    previous_splash = view.show_splash
+    view.show_splash = False
+
+    def ready():
+        view.show_splash = previous_splash
+        _request_choices(source, bpy.context.scene.as_pointer())
+        return None
+
+    bpy.app.timers.register(ready, first_interval=0.1)
+
+
+class WM_OT_open_project_scenes(bpy.types.Operator):
+    bl_idname = "wm.open_project_scenes"
+    bl_label = "Open Project or Separate Scene"
+    bl_description = "Choose a .blend file and open it in full or extract one editable scene"
+
+    filepath: StringProperty(subtype="FILE_PATH", options={"SKIP_SAVE"})
+    filter_glob: StringProperty(default="*.blend;*.blend1", options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        path = Path(bpy.path.abspath(self.filepath))
+        if not path.is_file() or path.suffix.lower() not in {".blend", ".blend1"}:
+            self.report({"ERROR"}, "Choose an existing .blend or .blend1 file")
+            return {"CANCELLED"}
+        _request_choices(path)
+        return {"FINISHED"}
+
+
 def _file_menu(menu, context):
-    menu.layout.operator(WM_OT_open_scene_copy.bl_idname, icon="SCENE_DATA")
+    menu.layout.operator(WM_OT_open_project_scenes.bl_idname, icon="SCENE_DATA")
+
+
+def _selected_blend(context):
+    space = context.space_data
+    operator = space.active_operator
+    if not operator or operator.bl_idname != "WM_OT_open_mainfile" or not space.params.filename:
+        return None
+    path = Path(os.fsdecode(space.params.directory)) / space.params.filename
+    return path if path.suffix.lower() in {".blend", ".blend1"} else None
+
+
+class FILE_OT_choose_large_project(bpy.types.Operator):
+    bl_idname = "file.choose_large_project"
+    bl_label = "Open Project or Separate Scene"
+    bl_description = "Choose how to open this file while keeping the current project open"
+    bl_options = {"INTERNAL"}
+
+    def execute(self, context):
+        path = _selected_blend(context)
+        if path is None or not path.is_file():
+            return {"CANCELLED"}
+        # Close just the native file picker before the options dialog opens.
+        if bpy.ops.file.cancel() != {"FINISHED"}:
+            return {"CANCELLED"}
+        bpy.app.timers.register(lambda: _request_choices(path), first_interval=0.1)
+        return {"FINISHED"}
+
+
+def _browser_options(panel, context):
+    if _selected_blend(context):
+        panel.layout.operator(FILE_OT_choose_large_project.bl_idname, icon="SCENE_DATA")
 
 
 def register():
-    bpy.utils.register_class(WM_OT_open_scene_copy)
+    for cls in _CLASSES:
+        bpy.utils.register_class(cls)
     bpy.types.TOPBAR_MT_file.append(_file_menu)
+    bpy.types.FILEBROWSER_PT_directory_path.append(_browser_options)
 
 
 def unregister():
+    bpy.types.FILEBROWSER_PT_directory_path.remove(_browser_options)
     bpy.types.TOPBAR_MT_file.remove(_file_menu)
-    bpy.utils.unregister_class(WM_OT_open_scene_copy)
+    for cls in reversed(_CLASSES):
+        bpy.utils.unregister_class(cls)
+
+
+_CLASSES = (SceneCopyName, WM_OT_open_scene_copy, WM_OT_choose_project_scene,
+            WM_OT_open_project_scenes, FILE_OT_choose_large_project)
 
 
 if __name__ == "__main__":

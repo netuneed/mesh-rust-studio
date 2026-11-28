@@ -1,16 +1,18 @@
 # Build Mesh Rust Studio Work 0.12.1
 
-The Windows build is based on Blender 5.3.0 at commit `02f0899d78e374b63e7181d9061e1f7ab03419cc`. The Windows library submodule is pinned to `4d0478217fd7f53e785cdbac95de8f726f35cd55`. The Work 0.12.1 source archive contains the upstream Blender source tarball, the port, the local modifications in application order, and the portable distribution scripts. Work 0.12.1 adds a Python startup module to the Work 0.12 runtime. Obtain the matching, unchanged native runtime inputs from the base release. [Work 0.12 release](https://github.com/netuneed/mesh-rust-studio/releases/tag/v0.12.0-work)
+The Windows build is based on Blender 5.3.0 at commit `02f0899d78e374b63e7181d9061e1f7ab03419cc`. The Windows library submodule is pinned to `4d0478217fd7f53e785cdbac95de8f726f35cd55`. The Work 0.12.1 source archive contains the upstream Blender source tarball, the port, the local modifications in application order, and the portable distribution scripts. Work 0.12.1 updates the launcher and adds a Rust scene indexer and a Python startup module. Obtain the matching, unchanged native runtime inputs from the base release. [Work 0.12 release](https://github.com/netuneed/mesh-rust-studio/releases/tag/v0.12.0-work)
 
 ## Build or apply the scene-copy update
 
-The Windows patch ZIP contains one file at `5.3/scripts/startup/blender_rust_scene_copy.py`. To create the ZIP from this source tree, run the following command in the repository root using Python 3.
+Use an x64 Visual Studio developer PowerShell with Python 3 and Rustup on PATH. The Rust build uses the checked-in `tools/blend-inspect/Cargo.lock`. The corresponding crate archives are included under `upstream/rust-crates` in the source distribution.
 
 ```powershell
-python -c "from zipfile import ZIP_DEFLATED, ZipFile; z = ZipFile('MeshRustStudio-Work-0.12.1-Patch.zip', 'x', ZIP_DEFLATED); z.write('lab/blender_rust_scene_copy.py', '5.3/scripts/startup/blender_rust_scene_copy.py'); z.close()"
+rustup toolchain install 1.99.0-x86_64-pc-windows-msvc --profile minimal
+$compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+python distribution/windows/package_scene_update.py --compiler $compiler --output build/MeshRustStudio-Work-0.12.1-Patch
 ```
 
-To apply it, extract it into the folder containing the Work 0.12 launcher and restart Work. The full build procedure below also installs the module.
+The ZIP contains the Work launcher, the Rust indexer, the Python startup module and dependency notices. To apply it, close Work and extract all four files into the Work 0.12 installation directory, replacing the launcher. The full build procedure below installs the same components.
 
 ## Compile the engine
 

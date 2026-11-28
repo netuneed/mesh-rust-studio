@@ -5,10 +5,10 @@ import argparse
 import hashlib
 from pathlib import Path
 import shutil
-import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from map_build_paths import map_paths
+from package_scene_update import install_scene_update
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -116,7 +116,6 @@ def assemble(args):
     for name in (
         "blender_rust_welcome.py",
         "blender_rust_boolean_plus.py",
-        "blender_rust_scene_copy.py",
         "blender_rust_topology.py",
     ):
         copy(ROOT / "lab" / name, startup / name)
@@ -148,19 +147,7 @@ def assemble(args):
     catalog.write_text("\n".join(rows) + "\n", encoding="utf-8")
     (out / "edition.txt").write_text("work\n", encoding="ascii")
     copy(DIST / "MeshRustStudio-splash.png", out / "MeshRustStudio-splash.png")
-    subprocess.run(
-        [
-            str(args.compiler),
-            "/nologo",
-            "/target:winexe",
-            "/optimize+",
-            "/reference:System.Windows.Forms.dll",
-            f"/win32icon:{DIST / 'MeshRustStudio.ico'}",
-            f"/out:{out / 'Mesh Rust Studio.exe'}",
-            str(DIST / "PublicLauncher.cs"),
-        ],
-        check=True,
-    )
+    install_scene_update(out, args.compiler)
     for name in ("README.md", "README.ru.md", "BUILDING.md", "SECURITY.md"):
         copy(ROOT / name, out / name)
     copy(ROOT / "docs/boolean-plus.png", out / "docs/boolean-plus.png")

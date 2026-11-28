@@ -22,7 +22,7 @@ Local Windows benchmark medians. Launch and Smart UV compare earlier project bui
 Work 0.12.1 is a Windows x64 update for the portable Work 0.12 installation.
 
 1. If Work 0.12 is already installed, close it. For a new installation, extract the [Work 0.12 base ZIP](https://github.com/netuneed/mesh-rust-studio/releases/download/v0.12.0-work/MeshRustStudio-Work-0.12-Windows-x64.zip) to a folder you can write to.
-2. Extract the [Work 0.12.1 patch ZIP](https://github.com/netuneed/mesh-rust-studio/releases/download/v0.12.1-work/MeshRustStudio-Work-0.12.1-Patch.zip) **into the folder containing `Mesh Rust Studio.exe`**. The added file belongs at `5.3/scripts/startup/blender_rust_scene_copy.py` inside that folder.
+2. Extract the [Work 0.12.1 patch ZIP](https://github.com/netuneed/mesh-rust-studio/releases/download/v0.12.1-work/MeshRustStudio-Work-0.12.1-Patch.zip) **into the folder containing `Mesh Rust Studio.exe`**. Allow the ZIP to replace the launcher. It also installs the Rust indexer and the scene-copy module.
 3. Open `Mesh Rust Studio.exe`. Work keeps its existing profile under `%LOCALAPPDATA%\MeshRustStudio\work`.
 
 Compare the result of the following command with the matching entry in the release's `SHA256SUMS.txt`. [Work 0.12.1 checksums and source files](https://github.com/netuneed/mesh-rust-studio/releases/tag/v0.12.1-work)
@@ -33,7 +33,11 @@ Get-FileHash -Algorithm SHA256 .\MeshRustStudio-Work-0.12.1-Patch.zip
 
 ## Open one scene from a large project
 
-Start Work, choose **File > Open Scene as Separate Project**, browse into the original `.blend` or `.blend1`, open **Scene** and select the scene you need. Work copies the scene and the data it references in the background, then opens the result in a new window. The copy is saved beside the original, with a number added when its name already exists. Existing files are preserved. Linked libraries and external assets still use their external files.
+When you open a large project through Work, choose **Separate Scene** to create an editable copy or **Entire Project** to open the original. The Work launcher offers this choice at 4 GiB on disk or when a compressed file's seek table reports at least 4 GiB of decoded data. The Rust indexer reads scene names before Blender loads the geometry. An unsupported file can use Blender's scene browser.
+
+In Work, choose **File > Open Project or Separate Scene** to use the picker on a file of any size. Work saves each copy beside the original with a new filename. External libraries and assets must remain accessible.
+
+On one Windows workstation, creating a selected scene's working copy from a large multi-scene project took 85.7 seconds. Reopening that saved copy took 7.1 seconds to its first viewport frame.
 
 ## Boolean Plus
 
