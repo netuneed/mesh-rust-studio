@@ -124,7 +124,7 @@ class WM_OT_open_scene_copy(bpy.types.Operator):
     bl_description = "Browse into a .blend file, open Scene, and select a scene to copy beside the source"
 
     directory: StringProperty(subtype="DIR_PATH", options={"HIDDEN", "SKIP_SAVE"})
-    filename: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    filename: StringProperty(subtype="FILE_NAME", options={"HIDDEN", "SKIP_SAVE"})
     # These are the same file-selector settings as Blender's built-in Append operator.
     filemode: IntProperty(default=1, options={"HIDDEN"})
     filter_blender: BoolProperty(default=True, options={"HIDDEN"})
