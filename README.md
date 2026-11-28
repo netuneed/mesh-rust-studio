@@ -19,13 +19,21 @@ Local Windows benchmark medians. Launch and Smart UV compare earlier project bui
 
 ## Windows download
 
-Work 0.12 runs on Windows x64. Extract the entire ZIP, then open **Mesh Rust Studio.exe**. It uses its own profile under `%LOCALAPPDATA%\MeshRustStudio\work`. [Download Work for Windows x64](https://github.com/netuneed/mesh-rust-studio/releases/download/v0.12.0-work/MeshRustStudio-Work-0.12-Windows-x64.zip) · [Checksums and source files](https://github.com/netuneed/mesh-rust-studio/releases/tag/v0.12.0-work)
+Work 0.12.1 is a Windows x64 update for the portable Work 0.12 installation.
 
-To verify the download, compare the result of this PowerShell command with the matching entry in `SHA256SUMS.txt`.
+1. If Work 0.12 is already installed, close it. For a new installation, extract the [Work 0.12 base ZIP](https://github.com/netuneed/mesh-rust-studio/releases/download/v0.12.0-work/MeshRustStudio-Work-0.12-Windows-x64.zip) to a folder you can write to.
+2. Extract the [Work 0.12.1 patch ZIP](https://github.com/netuneed/mesh-rust-studio/releases/download/v0.12.1-work/MeshRustStudio-Work-0.12.1-Patch.zip) **into the folder containing `Mesh Rust Studio.exe`**. The added file belongs at `5.3/scripts/startup/blender_rust_scene_copy.py` inside that folder.
+3. Open `Mesh Rust Studio.exe`. Work keeps its existing profile under `%LOCALAPPDATA%\MeshRustStudio\work`.
+
+Compare the result of the following command with the matching entry in the release's `SHA256SUMS.txt`. [Work 0.12.1 checksums and source files](https://github.com/netuneed/mesh-rust-studio/releases/tag/v0.12.1-work)
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\MeshRustStudio-Work-0.12-Windows-x64.zip
+Get-FileHash -Algorithm SHA256 .\MeshRustStudio-Work-0.12.1-Patch.zip
 ```
+
+## Open one scene from a large project
+
+Start Work, choose **File > Open Scene as Separate Project**, browse into the original `.blend` or `.blend1`, open **Scene** and select the scene you need. Work copies the scene and the data it references in the background, then opens the result in a new window. The copy is saved beside the original, with a number added when its name already exists. Existing files are preserved. Linked libraries and external assets still use their external files.
 
 ## Boolean Plus
 

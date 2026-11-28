@@ -19,13 +19,21 @@ Mesh Rust Studio - независимая сборка Blender 5.3 для Window
 
 ## Скачать для Windows
 
-Work 0.12 работает под Windows x64. Распакуйте весь ZIP и запустите **Mesh Rust Studio.exe**. Сборка хранит свой профиль в `%LOCALAPPDATA%\MeshRustStudio\work`. [Скачать Work для Windows x64](https://github.com/netuneed/mesh-rust-studio/releases/download/v0.12.0-work/MeshRustStudio-Work-0.12-Windows-x64.zip) · [Контрольные суммы и исходники](https://github.com/netuneed/mesh-rust-studio/releases/tag/v0.12.0-work)
+Work 0.12.1 обновляет переносимую версию Work 0.12 для Windows x64.
 
-Чтобы проверить загрузку, сравните результат команды PowerShell со строкой архива в `SHA256SUMS.txt`.
+1. Если Work 0.12 уже установлен, закройте его. Для новой установки распакуйте [базовую сборку Work 0.12](https://github.com/netuneed/mesh-rust-studio/releases/download/v0.12.0-work/MeshRustStudio-Work-0.12-Windows-x64.zip) в папку, доступную для записи.
+2. Распакуйте [патч Work 0.12.1](https://github.com/netuneed/mesh-rust-studio/releases/download/v0.12.1-work/MeshRustStudio-Work-0.12.1-Patch.zip) **в папку с файлом `Mesh Rust Studio.exe`**. Внутри неё должен появиться файл `5.3/scripts/startup/blender_rust_scene_copy.py`.
+3. Запустите `Mesh Rust Studio.exe`. Work использует ваш прежний профиль в `%LOCALAPPDATA%\MeshRustStudio\work`.
+
+Для проверки сравните результат команды со строкой патча в файле `SHA256SUMS.txt`. [Контрольные суммы и исходники Work 0.12.1](https://github.com/netuneed/mesh-rust-studio/releases/tag/v0.12.1-work)
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\MeshRustStudio-Work-0.12-Windows-x64.zip
+Get-FileHash -Algorithm SHA256 .\MeshRustStudio-Work-0.12.1-Patch.zip
 ```
+
+## Открыть отдельную сцену большого проекта
+
+Запустите Work и выберите **File > Open Scene as Separate Project**. В файловом браузере раскройте `.blend` или `.blend1`, откройте раздел **Scene** и выберите нужную сцену. Work скопирует сцену и её зависимости в фоновом процессе и откроет результат в новом окне. Копия сохраняется рядом с исходником. Если имя уже занято, к нему добавляется номер. Связанные библиотеки и внешние ассеты по-прежнему используют свои файлы.
 
 ## Boolean Plus
 

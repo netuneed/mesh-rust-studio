@@ -116,6 +116,7 @@ def assemble(args):
     for name in (
         "blender_rust_welcome.py",
         "blender_rust_boolean_plus.py",
+        "blender_rust_scene_copy.py",
         "blender_rust_topology.py",
     ):
         copy(ROOT / "lab" / name, startup / name)
